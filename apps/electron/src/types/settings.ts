@@ -321,6 +321,11 @@ export interface AppSettings {
   lastEnvironmentCheck?: EnvironmentCheckResult
   /** 是否启用桌面通知 */
   notificationsEnabled?: boolean
+  /**
+   * 是否启用自动更新（默认 true，兼容未写入该字段的旧配置）。
+   * 关闭后不再启动定时检查与后台下载，仍可在「关于」页手动检查更新。
+   */
+  autoUpdateEnabled?: boolean
   /** 是否启用通知提示音（阻塞 Hook 触发时播放） */
   notificationSoundEnabled?: boolean
   /** 各场景通知音选择 */

@@ -11,6 +11,8 @@ import { join } from 'node:path'
 import type { UpdateStatus } from './updater-types'
 import { UPDATER_IPC_CHANNELS } from './updater-types'
 import { createIdleInstallScheduler } from './idle-install-scheduler'
+import { createAutoUpdateScheduler } from './auto-update-scheduler'
+import { getSettings } from '../settings-service'
 import { isNewerVersion } from './version'
 import { createUpdateCacheCleanup, getDefaultUpdaterBaseCacheDirectory, shouldDeferUpdateCacheCleanup } from './update-cache-cleanup'
 
@@ -20,8 +22,13 @@ let currentStatus: UpdateStatus = { status: 'idle' }
 /** 主窗口引用 */
 let win: BrowserWindow | null = null
 
-/** 定时检查定时器 */
-let checkInterval: ReturnType<typeof setInterval> | null = null
+/** 自动检查调度（由「自动更新」设置驱动），定时器行为见 auto-update-scheduler */
+const autoUpdateScheduler = createAutoUpdateScheduler({
+  check: () => { void checkForUpdates() },
+})
+
+/** updater 是否已初始化（仅打包环境调用 initAutoUpdater 后为 true） */
+let initialized = false
 
 /** 新版窗口稳定后执行的更新缓存清理定时器。 */
 let appliedUpdateCacheCleanupTimer: ReturnType<typeof setTimeout> | null = null
@@ -104,6 +111,16 @@ export function configureUpdater(
 /** 获取当前更新状态 */
 export function getUpdateStatus(): UpdateStatus {
   return currentStatus
+}
+
+/**
+ * 设置变更入口：切换自动更新的开启/关闭。
+ *
+ * 仅在打包环境初始化过 updater 后生效，避免开发环境误启定时检查。
+ */
+export function setAutoUpdateEnabled(enabled: boolean): void {
+  if (!initialized) return
+  autoUpdateScheduler.setEnabled(enabled)
 }
 
 /** 手动触发检查更新 */
@@ -198,10 +215,7 @@ function quitAndInstall(): void {
 
 /** 清理更新器资源（定时器等） */
 export function cleanupUpdater(): void {
-  if (checkInterval) {
-    clearInterval(checkInterval)
-    checkInterval = null
-  }
+  autoUpdateScheduler.dispose()
   if (appliedUpdateCacheCleanupTimer) {
     clearTimeout(appliedUpdateCacheCleanupTimer)
     appliedUpdateCacheCleanupTimer = null
@@ -217,6 +231,7 @@ export function cleanupUpdater(): void {
  * @param mainWindow - 主窗口实例，用于推送更新状态
  */
 export function initAutoUpdater(mainWindow: BrowserWindow): void {
+  initialized = true
   configureUpdater(mainWindow)
 
   const updateCacheCleanup = createUpdateCacheCleanup({
@@ -368,25 +383,16 @@ export function initAutoUpdater(mainWindow: BrowserWindow): void {
     })
   })
 
-  // 启动后延迟 10 秒首次检查
-  setTimeout(() => {
-    console.log('[更新] 首次自动检查更新')
-    void checkForUpdates()
-  }, 10_000)
-
-  // 每 4 小时自动检查一次；已下载版本也会检查，发现更高版本即自动替换下载。
-  checkInterval = setInterval(() => {
-    console.log('[更新] 定时自动检查更新')
-    void checkForUpdates()
-  }, 4 * 60 * 60 * 1000)
+  // 启动延迟首次检查 + 周期复查由调度器按「自动更新」设置驱动；关闭时不安排自动检查。
+  // 已下载版本也会周期复查，发现更高版本即自动替换下载。
+  const { autoUpdateEnabled } = getSettings()
+  autoUpdateScheduler.setEnabled(autoUpdateEnabled ?? true)
+  autoUpdateScheduler.start()
 
   // 窗口关闭时清理定时器
   mainWindow.on('closed', () => {
     cancelAppliedUpdateCacheCleanup()
-    if (checkInterval) {
-      clearInterval(checkInterval)
-      checkInterval = null
-    }
+    autoUpdateScheduler.dispose()
     if (appliedUpdateCacheCleanupTimer) {
       clearTimeout(appliedUpdateCacheCleanupTimer)
       appliedUpdateCacheCleanupTimer = null

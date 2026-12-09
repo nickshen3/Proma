@@ -178,6 +178,7 @@ import {
   clearVaultUserContext,
 } from './lib/vault-service'
 import { registerUpdaterIpc } from './lib/updater/updater-ipc'
+import { setAutoUpdateEnabled } from './lib/updater/auto-updater'
 import {
   listChannels,
   createChannel,
@@ -2217,6 +2218,9 @@ export function registerIpcHandlers(): void {
       if (updates.agentIsland !== undefined) {
         refreshAgentIslandConfiguration()
       }
+      if (updates.autoUpdateEnabled !== undefined) {
+        setAutoUpdateEnabled(updates.autoUpdateEnabled ?? true)
+      }
 
       // 主题相关设置变化时，广播给所有窗口（跨窗口同步，如 Quick Task 面板）
       if (updates.themeMode !== undefined || updates.themeStyle !== undefined) {
@@ -2247,6 +2251,9 @@ export function registerIpcHandlers(): void {
         }
         if (updates.agentIsland !== undefined) {
           refreshAgentIslandConfiguration()
+        }
+        if (updates.autoUpdateEnabled !== undefined) {
+          setAutoUpdateEnabled(updates.autoUpdateEnabled ?? true)
         }
         event.returnValue = true
       } catch {

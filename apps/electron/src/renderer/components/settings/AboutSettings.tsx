@@ -14,6 +14,7 @@ import {
   SettingsCard,
   SettingsRow,
   SettingsSelect,
+  SettingsToggle,
 } from './primitives'
 import { updateStatusAtom, updaterAvailableAtom, checkForUpdates } from '@/atoms/updater'
 import { environmentCheckResultAtom } from '@/atoms/environment'
@@ -36,9 +37,31 @@ function UpdateCard(): React.ReactElement | null {
   const [checking, setChecking] = React.useState(false)
   const [showReleaseNotes, setShowReleaseNotes] = React.useState(false)
   const [release, setRelease] = React.useState<import('@proma/shared').GitHubRelease | null>(null)
+  const [autoUpdateEnabled, setAutoUpdateEnabled] = React.useState(true)
+
+  // 加载自动更新开关（缺省 true，与主进程默认一致）
+  React.useEffect(() => {
+    window.electronAPI.getSettings()
+      .then((settings) => {
+        setAutoUpdateEnabled(settings.autoUpdateEnabled ?? true)
+      })
+      .catch((err) => console.error('[更新] 读取自动更新设置失败:', err))
+  }, [])
 
   // updater 不可用时不渲染
   if (!available) return null
+
+  /** 切换自动更新开关（乐观更新，失败回滚） */
+  const handleAutoUpdateChange = async (checked: boolean): Promise<void> => {
+    const previous = autoUpdateEnabled
+    setAutoUpdateEnabled(checked)
+    try {
+      await window.electronAPI.updateSettings({ autoUpdateEnabled: checked })
+    } catch (error) {
+      console.error('[更新] 保存自动更新设置失败:', error)
+      setAutoUpdateEnabled(previous)
+    }
+  }
 
   const handleCheck = async (): Promise<void> => {
     setChecking(true)
@@ -88,6 +111,12 @@ function UpdateCard(): React.ReactElement | null {
 
   return (
     <SettingsCard>
+      <SettingsToggle
+        label="自动更新"
+        description="开启后启动自动检查并每 4 小时复查，发现新版本自动下载；关闭后不再自动检查，仍可手动检查更新。"
+        checked={autoUpdateEnabled}
+        onCheckedChange={(checked) => { void handleAutoUpdateChange(checked) }}
+      />
       <SettingsRow label="软件更新">
         <div className="flex items-center gap-3">
           {/* 状态文字 */}
