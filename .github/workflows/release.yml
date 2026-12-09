@@ -53,6 +53,12 @@ jobs:
           MAC_CERTS: ${{ secrets.MAC_CERTS }}
           MAC_CERTS_PASSWORD: ${{ secrets.MAC_CERTS_PASSWORD }}
         run: |
+          # fork 未配置签名证书时跳过，允许产出未签名构建
+          if [ -z "$MAC_CERTS" ]; then
+            echo "未配置 MAC_CERTS，跳过 macOS 代码签名（产出未签名构建）"
+            exit 0
+          fi
+
           # 创建临时 keychain
           KEYCHAIN_PATH=$RUNNER_TEMP/build.keychain
           KEYCHAIN_PASSWORD=$(openssl rand -base64 32)
@@ -84,12 +90,20 @@ jobs:
       - name: 打包并发布 (macOS)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MAC_CERTS: ${{ secrets.MAC_CERTS }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
+          # 未配置证书时禁用自动签名发现与 hardened runtime，产出未签名构建
+          BUILDER_EXTRA_ARGS=()
+          if [ -z "$MAC_CERTS" ]; then
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+            BUILDER_EXTRA_ARGS+=(--config.mac.hardenedRuntime=false)
+          fi
+
           for i in 1 2 3; do
-            if npx electron-builder --mac --arm64 --publish always; then
+            if npx electron-builder --mac --arm64 --publish always "${BUILDER_EXTRA_ARGS[@]}"; then
               exit 0
             fi
 
@@ -134,6 +148,12 @@ jobs:
           MAC_CERTS: ${{ secrets.MAC_CERTS }}
           MAC_CERTS_PASSWORD: ${{ secrets.MAC_CERTS_PASSWORD }}
         run: |
+          # fork 未配置签名证书时跳过，允许产出未签名构建
+          if [ -z "$MAC_CERTS" ]; then
+            echo "未配置 MAC_CERTS，跳过 macOS 代码签名（产出未签名构建）"
+            exit 0
+          fi
+
           # 创建临时 keychain
           KEYCHAIN_PATH=$RUNNER_TEMP/build.keychain
           KEYCHAIN_PASSWORD=$(openssl rand -base64 32)
@@ -165,12 +185,20 @@ jobs:
       - name: 打包并发布 (macOS x64)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MAC_CERTS: ${{ secrets.MAC_CERTS }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
+          # 未配置证书时禁用自动签名发现与 hardened runtime，产出未签名构建
+          BUILDER_EXTRA_ARGS=()
+          if [ -z "$MAC_CERTS" ]; then
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+            BUILDER_EXTRA_ARGS+=(--config.mac.hardenedRuntime=false)
+          fi
+
           for i in 1 2 3; do
-            if npx electron-builder --mac --x64 --publish always; then
+            if npx electron-builder --mac --x64 --publish always "${BUILDER_EXTRA_ARGS[@]}"; then
               exit 0
             fi
 

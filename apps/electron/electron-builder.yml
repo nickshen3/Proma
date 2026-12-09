@@ -208,5 +208,7 @@ deb:
 # ============================================
 publish:
   provider: github
-  owner: proma-ai
+  # 发布到当前 fork（GITHUB_TOKEN 只对本仓库有写权限）。
+  # 应用内自动更新也从这里读取 Release，与发布产物保持一致。
+  owner: nickshen3
   repo: Proma
